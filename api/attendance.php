@@ -80,7 +80,10 @@ if ($profile === null || empty($profile['nik'])) {
 }
 
 $nik = trim((string) ($profile['nik'] ?? ''));
-$deviceModel = trim((string) ($profile['forca_devicemodel'] ?? ''));
+$deviceModelSource = (string) ($profile['forca_devicemodel_source'] ?? '');
+$deviceModel = $deviceModelSource === 'history'
+    ? trim((string) ($profile['forca_devicemodel'] ?? ''))
+    : '';
 $deviceId = trim((string) ($auth['forca_deviceid'] ?? ''));
 
 if ($nik === '') {
@@ -91,11 +94,31 @@ if ($nik === '') {
 }
 
 if ($deviceModel === '') {
+    $deviceModel = hr_fetch_devicemodel_from_history($auth['token'], $nik);
+    if ($deviceModel !== '') {
+        $deviceModelSource = 'history';
+    }
+}
+
+if ($deviceModel === '') {
+    $manualDeviceModel = trim((string) preg_replace('/\s+/', ' ', (string) ($body['forca_devicemodel'] ?? '')));
+    if (strlen($manualDeviceModel) > 100) {
+        $manualDeviceModel = substr($manualDeviceModel, 0, 100);
+    }
+    $deviceModel = $manualDeviceModel;
+    $deviceModelSource = 'manual';
+}
+
+if ($deviceModel === '') {
     json_response([
         'success' => false,
-        'message' => 'Data model perangkat (forca_devicemodel) tidak tersedia dari getUserInfo HR.',
+        'message' => 'Model perangkat (forca_devicemodel) tidak ditemukan di riwayat 30 hari terakhir. Silakan isi manual di kolom Model Perangkat.',
     ], 422);
 }
+
+$profile['forca_devicemodel'] = $deviceModel;
+$profile['forca_devicemodel_source'] = $deviceModelSource;
+set_stored_user_profile($profile);
 
 // Validasi branch dari daftar branch resmi milik user di session (atau fetch ulang jika belum ada).
 $branches = get_stored_branches();

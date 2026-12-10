@@ -28,7 +28,6 @@ if (!$userInfoResp['ok']) {
 }
 
 $profile = $userInfoResp['data'];
-set_stored_user_profile($profile);
 
 $todayYmd = date('Y-m-d');
 $todayStatus = [
@@ -39,11 +38,13 @@ $todayStatus = [
     'today_record' => null,
 ];
 $todayHistoryError = '';
+$historyRecordsForModel = [];
 
 if ($profile['nik'] !== '') {
     $historyResp = hr_get_attendance_history($auth['token'], $profile['nik'], $todayYmd, $todayYmd, 1, 20);
     if ($historyResp['ok']) {
         $records = $historyResp['data']['records'] ?? [];
+        $historyRecordsForModel = $records;
         $todayStatus = hr_determine_today_status($records, $todayYmd, true);
 
         // Fallback jika API membutuhkan rentang DateFrom < DateTo untuk mengembalikan data hari ini.
@@ -52,6 +53,7 @@ if ($profile['nik'] !== '') {
             $rangeResp = hr_get_attendance_history($auth['token'], $profile['nik'], $yesterdayYmd, $todayYmd, 1, 20);
             if ($rangeResp['ok']) {
                 $rangeRecords = $rangeResp['data']['records'] ?? [];
+                $historyRecordsForModel = $rangeRecords;
                 $todayStatus = hr_determine_today_status($rangeRecords, $todayYmd, false);
             }
         }
@@ -67,9 +69,18 @@ if ($profile['nik'] !== '') {
             ? $historyResp['message']
             : ('Gagal memuat status absensi hari ini (HTTP ' . ($historyResp['status_code'] ?? '-') . ').');
     }
+
+    // Ambil forca_devicemodel strictly dari getAttendanceHistory (forca_devicemodel_checkin) 30 hari ke belakang.
+    $historyDeviceModel = hr_fetch_devicemodel_from_history($auth['token'], $profile['nik'], $historyRecordsForModel);
+    $profile['forca_devicemodel'] = $historyDeviceModel;
+    $profile['forca_devicemodel_source'] = $historyDeviceModel !== '' ? 'history' : 'manual_required';
 } else {
+    $profile['forca_devicemodel'] = '';
+    $profile['forca_devicemodel_source'] = 'manual_required';
     $todayHistoryError = 'NIK pengguna tidak tersedia pada data profil HR.';
 }
+
+set_stored_user_profile($profile);
 
 // Jangan pernah mengirim token ke browser.
 $safeProfile = $profile;
@@ -77,6 +88,7 @@ $safeProfile = $profile;
 json_response([
     'success' => true,
     'profile' => $safeProfile,
+    'devicemodel_source' => $profile['forca_devicemodel_source'],
     'today_status' => $todayStatus,
     'today_status_error' => $todayHistoryError,
     'server_time' => date('c'),

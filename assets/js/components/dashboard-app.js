@@ -19,6 +19,8 @@
                 recentError: '',
 
                 profile: {},
+                deviceModelInput: '',
+                deviceModelFromHistory: false,
                 todayStatus: {
                     status: 'unknown',
                     label: 'Memuat status...',
@@ -103,6 +105,7 @@
                     this.isOnline
                     && this.selectedBranch
                     && this.pinCoords
+                    && this.deviceModelInput
                     && !this.submittingAttendance
                     && !this.loadingDashboard
                 );
@@ -171,6 +174,12 @@
                 try {
                     const res = await window.HackAttend.request('api/dashboard.php');
                     this.profile = res.profile || {};
+                    if (this.profile.forca_devicemodel) {
+                        this.deviceModelInput = this.profile.forca_devicemodel;
+                        this.deviceModelFromHistory = res.devicemodel_source === 'history';
+                    } else if (!this.deviceModelFromHistory) {
+                        this.deviceModelFromHistory = false;
+                    }
                     this.todayStatus = res.today_status || this.todayStatus;
                     this.todayStatusError = res.today_status_error || '';
                     this.dryRunMode = Boolean(res.attendance_dry_run);
@@ -418,6 +427,7 @@
                             latitude: this.pinCoords.lat,
                             longitude: this.pinCoords.lng,
                             forca_location: this.pinLocationAddress || this.selectedBranch.name || '',
+                            forca_devicemodel: this.deviceModelInput,
                         },
                     });
 

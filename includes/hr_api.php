@@ -43,6 +43,7 @@ function hr_api_post(string $endpoint, array $formData, ?string $token = null): 
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => (int) api_config('timeout', 20),
         CURLOPT_CONNECTTIMEOUT => (int) api_config('connect_timeout', 10),
+        CURLOPT_USERAGENT => (string) api_config('user_agent', 'Mozilla/5.0 (compatible; HackAttend-PWA/1.0)'),
         CURLOPT_SSL_VERIFYPEER => true,
         CURLOPT_SSL_VERIFYHOST => 2,
         CURLOPT_HEADERFUNCTION => static function ($curl, string $headerLine) use (&$responseHeaders): int {
@@ -406,6 +407,8 @@ function hr_get_attendance_history(
             'longitude_checkout' => $row['longitude_checkout'] ?? '',
             'forca_distance_checkin' => $row['forca_distance_checkin'] ?? '',
             'forca_distance_checkout' => $row['forca_distance_checkout'] ?? '',
+            'forca_devicemodel_checkin' => trim((string) ($row['forca_devicemodel_checkin'] ?? '')),
+            'forca_devicemodel_checkout' => trim((string) ($row['forca_devicemodel_checkout'] ?? '')),
             'state' => (string) ($row['state'] ?? ''),
             'state_in' => (string) ($row['state_in'] ?? ''),
             'state_out' => (string) ($row['state_out'] ?? ''),
@@ -506,6 +509,57 @@ function hr_determine_today_status(array $records, string $todayYmd, bool $allow
         'can_checkout' => false,
         'today_record' => null,
     ];
+}
+
+function hr_extract_devicemodel_checkin(array $records): string
+{
+    foreach ($records as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $val = trim((string) ($row['forca_devicemodel_checkin'] ?? ''));
+        if ($val !== '' && strtolower($val) !== 'null') {
+            return $val;
+        }
+    }
+    return '';
+}
+
+function hr_fetch_devicemodel_from_history(string $token, string $nik, array $alreadyFetchedRecords = []): string
+{
+    $found = hr_extract_devicemodel_checkin($alreadyFetchedRecords);
+    if ($found !== '') {
+        return $found;
+    }
+
+    if ($nik === '') {
+        return '';
+    }
+
+    $daysBack = max(1, (int) api_config('devicemodel_history_days_back', 30));
+    $todayYmd = date('Y-m-d');
+    $fromYmd = date('Y-m-d', strtotime("-{$daysBack} days"));
+
+    $maxPagesToScan = 3;
+    for ($page = 1; $page <= $maxPagesToScan; $page++) {
+        $resp = hr_get_attendance_history($token, $nik, $fromYmd, $todayYmd, $page, 50);
+        if (!$resp['ok']) {
+            return '';
+        }
+
+        $records = $resp['data']['records'] ?? [];
+        $found = hr_extract_devicemodel_checkin($records);
+        if ($found !== '') {
+            return $found;
+        }
+
+        $totalPages = (int) ($resp['data']['pagination']['total_pages'] ?? 1);
+        if ($records === [] || $page >= $totalPages) {
+            break;
+        }
+    }
+
+    return '';
 }
 
 function hr_insert_attendance(string $token, array $payload): array

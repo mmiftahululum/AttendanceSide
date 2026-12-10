@@ -238,6 +238,27 @@ render_page_head('Dashboard', ['leaflet' => true]);
                         </div>
                     </div>
 
+                    <div class="form-group">
+                        <label for="deviceModelInput">
+                            Model Perangkat (<code>forca_devicemodel</code>)
+                            <span v-if="deviceModelFromHistory" class="badge badge-info">Dari Riwayat Check-in</span>
+                            <span v-else class="badge badge-warning">Wajib Isi Manual</span>
+                        </label>
+                        <input
+                            id="deviceModelInput"
+                            v-model.trim="deviceModelInput"
+                            type="text"
+                            maxlength="100"
+                            placeholder="Contoh: 2312FPCA6G"
+                            :readonly="deviceModelFromHistory"
+                            :disabled="submittingAttendance"
+                            required
+                        >
+                        <small v-if="!deviceModelFromHistory" class="muted-text">
+                            <code>forca_devicemodel_checkin</code> tidak ditemukan pada riwayat 30 hari terakhir (<code>getAttendanceHistory</code>). Silakan isi manual model perangkat Anda.
+                        </small>
+                    </div>
+
                     <div v-if="attendanceError" class="alert alert-error" role="alert">
                         {{ attendanceError }}
                     </div>
@@ -375,6 +396,10 @@ render_page_head('Dashboard', ['leaflet' => true]);
                 <div>
                     <dt>Jarak ke Branch</dt>
                     <dd>{{ calculatedDistanceMeters !== null ? calculatedDistanceMeters + ' meter' : '-' }}</dd>
+                </div>
+                <div>
+                    <dt>Model Perangkat</dt>
+                    <dd>{{ deviceModelInput || '-' }}</dd>
                 </div>
                 <div>
                     <dt>Lokasi</dt>

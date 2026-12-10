@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hackattend-static-v4';
+const CACHE_NAME = 'hackattend-static-v5';
 
 const STATIC_ASSETS = [
     './offline.html',

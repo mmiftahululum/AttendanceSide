@@ -62,7 +62,7 @@ hackattend/
    - Jarak (`forca_distance`) dihitung dengan formula **Haversine** dalam satuan **meter**, baik sebagai pratinjau di frontend maupun perhitungan otoritatif di backend.
 4. **Check-in & Check-out**:
    - Tombol mengikuti status hari ini (`Belum Check-in` -> Check-in, `Sudah Check-in` -> Check-out, `Selesai` -> nonaktif).
-   - `forca_devicemodel` diambil dari respons `getUserInfo` di backend (bukan dari User-Agent browser).
+   - `forca_devicemodel` diambil otomatis dari `forca_devicemodel_checkin` pada respons `getAttendanceHistory`; jika tidak tersedia, pengguna diminta mengisi manual pada field Model Perangkat (tidak pernah memakai User-Agent browser).
    - Tersedia mode simulasi (`ATTENDANCE_DRY_RUN=1`) untuk pengujian tanpa mengirim data ke API HR live.
 5. **Riwayat Absensi (Maksimal 3 Hari Terakhir)**:
    - Filter tanggal dibatasi maksimal 3 hari kebelakang dengan dukungan pagination.
