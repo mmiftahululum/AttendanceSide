@@ -13,9 +13,9 @@
     createApp({
         data() {
             const today = new Date();
-            const minDateObj = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 3);
+            const defaultFromObj = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7);
             const todayStr = formatYmd(today);
-            const minStr = formatYmd(minDateObj);
+            const defaultFromStr = formatYmd(defaultFromObj);
 
             return {
                 isOnline: navigator.onLine,
@@ -24,9 +24,8 @@
                 loading: true,
                 errorMessage: '',
 
-                dateFrom: minStr,
+                dateFrom: defaultFromStr,
                 dateTo: todayStr,
-                minDate: minStr,
                 maxDate: todayStr,
 
                 records: [],
@@ -109,7 +108,6 @@
                         this.pagination = res.pagination;
                     }
                     if (res.filters) {
-                        this.minDate = res.filters.min_date || this.minDate;
                         this.maxDate = res.filters.max_date || this.maxDate;
                     }
                 } catch (err) {

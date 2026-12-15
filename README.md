@@ -62,10 +62,10 @@ hackattend/
    - Jarak (`forca_distance`) dihitung dengan formula **Haversine** dalam satuan **meter**, baik sebagai pratinjau di frontend maupun perhitungan otoritatif di backend.
 4. **Check-in & Check-out**:
    - Tombol mengikuti status hari ini (`Belum Check-in` -> Check-in, `Sudah Check-in` -> Check-out, `Selesai` -> nonaktif).
-   - `forca_devicemodel` diambil otomatis dari `forca_devicemodel_checkin` pada respons `getAttendanceHistory`; jika tidak tersedia, pengguna diminta mengisi manual pada field Model Perangkat (tidak pernah memakai User-Agent browser).
+   - `forca_devicemodel` diambil otomatis dari `forca_devicemodel_checkin` pada respons `getAttendanceHistory` dengan pengecekan per hari mundur hingga 20 hari terakhir; jika tidak tersedia, pengguna diminta mengisi manual pada field Model Perangkat (tidak pernah memakai User-Agent browser).
    - Tersedia mode simulasi (`ATTENDANCE_DRY_RUN=1`) untuk pengujian tanpa mengirim data ke API HR live.
-5. **Riwayat Absensi (Maksimal 3 Hari Terakhir)**:
-   - Filter tanggal dibatasi maksimal 3 hari kebelakang dengan dukungan pagination.
+5. **Riwayat Absensi (Default 7 Hari Terakhir)**:
+   - Default filter menampilkan 7 hari terakhir dan pengguna bebas memilih tanggal lebih lama dengan dukungan pagination.
 6. **PWA & Mode Offline**:
    - `manifest.json` dan `service-worker.js` hanya melakukan cache pada aset statis (tidak pernah menyimpan respons API/login/profil/absensi).
    - Menampilkan pesan *"Koneksi internet diperlukan untuk absensi"* saat offline.
@@ -83,6 +83,9 @@ Dapat diatur melalui web server / environment variable (lihat `config/api.php` d
 | `HR_HISTORY_DATE_FORMAT` | `Y-m-d` | Format parameter `DateFrom` & `DateTo` |
 | `ATTENDANCE_DRY_RUN` | `0` | Set `1` untuk simulasi `insertAttendance` tanpa hit API live |
 | `ATTENDANCE_ENFORCE_RADIUS` | `0` | Set `1` untuk menolak absensi di luar radius `forca_distance` di backend |
+| `API_LOG_ENABLED` | `0` *(atau `config/local.php`)* | Set `1` untuk mencatat seluruh call API HR ke log API |
+| `API_LOG_URL` | `http://localhost/private_logApi/log.php` | URL endpoint penerima log API |
+| `API_LOG_TOKEN` | *(dari `config/local.php`)* | Nilai header `mifpro-token` untuk autentikasi log API |
 | `APP_BASE_PATH` | *(auto)* | Override base path aplikasi jika diperlukan |
 
 ## Menjalankan Aplikasi

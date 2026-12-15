@@ -43,7 +43,7 @@ render_page_head('Riwayat Absensi');
             <div class="card-header">
                 <div>
                     <h2>Riwayat Absensi</h2>
-                    <p class="muted-text">Dibatasi maksimal 3 hari kebelakang ({{ minDate }} s/d {{ maxDate }}).</p>
+                    <p class="muted-text">Default menampilkan 7 hari terakhir (Anda bebas memilih rentang tanggal lebih lama).</p>
                 </div>
             </div>
 
@@ -54,7 +54,6 @@ render_page_head('Riwayat Absensi');
                         id="dateFrom"
                         v-model="dateFrom"
                         type="date"
-                        :min="minDate"
                         :max="dateTo || maxDate"
                         required
                     >
@@ -65,7 +64,7 @@ render_page_head('Riwayat Absensi');
                         id="dateTo"
                         v-model="dateTo"
                         type="date"
-                        :min="dateFrom || minDate"
+                        :min="dateFrom || undefined"
                         :max="maxDate"
                         required
                     >

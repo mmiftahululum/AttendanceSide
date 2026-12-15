@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+$localConfig = is_file(__DIR__ . '/local.php') ? require __DIR__ . '/local.php' : [];
+if (!is_array($localConfig)) {
+    $localConfig = [];
+}
+$localApiLog = isset($localConfig['api_log']) && is_array($localConfig['api_log']) ? $localConfig['api_log'] : [];
+
 return [
     'base_url' => rtrim(getenv('HR_API_BASE_URL') ?: 'https://hr.ptsisi.id/api/ws/', '/') . '/',
     'timeout' => (int) (getenv('HR_API_TIMEOUT') ?: 20),
@@ -24,11 +30,11 @@ return [
 
     // Format tanggal untuk parameter DateFrom dan DateTo pada getAttendanceHistory.
     'history_date_format' => getenv('HR_HISTORY_DATE_FORMAT') ?: 'Y-m-d',
-    // Batas maksimal riwayat ke belakang sesuai kebutuhan MVP (3 hari).
-    'history_max_days_back' => 3,
+    // Rentang default riwayat ke belakang (7 hari); pengguna tetap bebas memilih tanggal lebih lama.
+    'history_default_days_back' => 7,
 
-    // Rentang hari ke belakang pada getAttendanceHistory untuk mencari forca_devicemodel_checkin.
-    'devicemodel_history_days_back' => 30,
+    // Rentang hari ke belakang pada getAttendanceHistory untuk mencari forca_devicemodel_checkin (cek per hari).
+    'devicemodel_history_days_back' => 20,
 
     // Daftar kandidat field pada respons getUserInfo untuk mengambil forca_devicemodel.
     'devicemodel_fields' => [
@@ -46,4 +52,15 @@ return [
     // Jika true, backend menolak check-in/check-out di luar radius forca_distance (kecuali branch iswfh).
     // Jika false, jarak tetap dihitung dan dikirim ke API HR agar server HR yang memvalidasi toleransi.
     'enforce_branch_radius' => getenv('ATTENDANCE_ENFORCE_RADIUS') === '1',
+
+    // Pencatatan seluruh panggilan API HR ke log API eksternal/lokal (private_logApi).
+    'api_log' => [
+        'enabled' => getenv('API_LOG_ENABLED') !== false
+            ? getenv('API_LOG_ENABLED') === '1'
+            : (bool) ($localApiLog['enabled'] ?? false),
+        'url' => getenv('API_LOG_URL') ?: (string) ($localApiLog['url'] ?? 'http://localhost/private_logApi/log.php'),
+        'token' => getenv('API_LOG_TOKEN') ?: (string) ($localApiLog['token'] ?? ''),
+        'timeout' => 3,
+        'connect_timeout' => 2,
+    ],
 ];

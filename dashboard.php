@@ -255,7 +255,7 @@ render_page_head('Dashboard', ['leaflet' => true]);
                             required
                         >
                         <small v-if="!deviceModelFromHistory" class="muted-text">
-                            <code>forca_devicemodel_checkin</code> tidak ditemukan pada riwayat 30 hari terakhir (<code>getAttendanceHistory</code>). Silakan isi manual model perangkat Anda.
+                            <code>forca_devicemodel_checkin</code> tidak ditemukan pada riwayat 20 hari terakhir (<code>getAttendanceHistory</code>). Silakan isi manual model perangkat Anda.
                         </small>
                     </div>
 
@@ -320,11 +320,11 @@ render_page_head('Dashboard', ['leaflet' => true]);
             </div>
         </section>
 
-        <!-- Ringkasan Riwayat Terbaru (3 hari terakhir) -->
+        <!-- Ringkasan Riwayat Terbaru (7 hari terakhir) -->
         <section class="card">
             <div class="card-header">
                 <div>
-                    <h3>Ringkasan Riwayat 3 Hari Terakhir</h3>
+                    <h3>Ringkasan Riwayat 7 Hari Terakhir</h3>
                     <p class="muted-text">Menampilkan catatan absensi terbaru.</p>
                 </div>
                 <a href="<?= htmlspecialchars(app_url('history.php'), ENT_QUOTES, 'UTF-8') ?>" class="btn btn-outline btn-sm">
@@ -340,7 +340,7 @@ render_page_head('Dashboard', ['leaflet' => true]);
                 {{ recentError }}
             </div>
             <div v-else-if="recentRecords.length === 0" class="empty-state">
-                Belum ada riwayat absensi dalam 3 hari terakhir.
+                Belum ada riwayat absensi dalam 7 hari terakhir.
             </div>
             <div v-else class="table-responsive">
                 <table class="data-table">

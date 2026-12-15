@@ -37,13 +37,13 @@ if ($nik === '') {
     ], 422);
 }
 
-$maxDaysBack = max(1, (int) api_config('history_max_days_back', 3));
+$defaultDaysBack = max(1, (int) api_config('history_default_days_back', 7));
 $today = new DateTimeImmutable('today');
-$minAllowed = $today->modify("-{$maxDaysBack} days");
+$defaultFrom = $today->modify("-{$defaultDaysBack} days");
 $todayYmd = $today->format('Y-m-d');
-$minAllowedYmd = $minAllowed->format('Y-m-d');
+$defaultFromYmd = $defaultFrom->format('Y-m-d');
 
-$dateFrom = trim((string) ($_GET['date_from'] ?? $minAllowedYmd));
+$dateFrom = trim((string) ($_GET['date_from'] ?? $defaultFromYmd));
 $dateTo = trim((string) ($_GET['date_to'] ?? $todayYmd));
 $page = max(1, (int) ($_GET['page'] ?? 1));
 $perPage = min(50, max(1, (int) ($_GET['perpage'] ?? 10)));
@@ -65,10 +65,10 @@ if ($fromObj > $toObj) {
     ], 422);
 }
 
-if ($fromObj < $minAllowed || $toObj > $today) {
+if ($toObj > $today) {
     json_response([
         'success' => false,
-        'message' => "Riwayat absensi dibatasi maksimal {$maxDaysBack} hari kebelakang ({$minAllowedYmd} s/d {$todayYmd}).",
+        'message' => "Tanggal akhir tidak boleh melebihi hari ini ({$todayYmd}).",
     ], 422);
 }
 
@@ -107,8 +107,8 @@ json_response([
     'filters' => [
         'date_from' => $dateFrom,
         'date_to' => $dateTo,
-        'min_date' => $minAllowedYmd,
+        'default_from' => $defaultFromYmd,
         'max_date' => $todayYmd,
-        'max_days_back' => $maxDaysBack,
+        'default_days_back' => $defaultDaysBack,
     ],
 ]);

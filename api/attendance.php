@@ -112,7 +112,7 @@ if ($deviceModel === '') {
 if ($deviceModel === '') {
     json_response([
         'success' => false,
-        'message' => 'Model perangkat (forca_devicemodel) tidak ditemukan di riwayat 30 hari terakhir. Silakan isi manual di kolom Model Perangkat.',
+        'message' => 'Model perangkat (forca_devicemodel) tidak ditemukan di riwayat 20 hari terakhir. Silakan isi manual di kolom Model Perangkat.',
     ], 422);
 }
 

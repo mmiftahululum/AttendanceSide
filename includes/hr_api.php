@@ -1,6 +1,84 @@
 <?php
 declare(strict_types=1);
 
+function hr_redact_log_data($value)
+{
+    $sensitiveKeys = [
+        'password',
+        'token',
+        'forca_token',
+        'forca-token',
+        'session_id',
+        'csrf_token',
+        'mifpro-token',
+        'access_token',
+        'refresh_token',
+    ];
+
+    if (!is_array($value)) {
+        return $value;
+    }
+
+    $sanitized = [];
+    foreach ($value as $k => $v) {
+        if (is_string($k) && in_array(strtolower($k), $sensitiveKeys, true)) {
+            $sanitized[$k] = '***REDACTED***';
+            continue;
+        }
+        $sanitized[$k] = is_array($v) ? hr_redact_log_data($v) : $v;
+    }
+    return $sanitized;
+}
+
+function hr_send_api_log(string $apiUrl, array $requestData, $responseData): void
+{
+    if (!function_exists('curl_init')) {
+        return;
+    }
+
+    $logCfg = api_config('api_log', []);
+    if (!is_array($logCfg) || empty($logCfg['enabled'])) {
+        return;
+    }
+
+    $logUrl = trim((string) ($logCfg['url'] ?? ''));
+    $logToken = trim((string) ($logCfg['token'] ?? ''));
+    if ($logUrl === '' || $logToken === '') {
+        return;
+    }
+
+    $safeRequest = hr_redact_log_data($requestData);
+    $safeResponse = is_array($responseData) ? hr_redact_log_data($responseData) : $responseData;
+
+    $postData = [
+        'api_url' => $apiUrl,
+        'request' => json_encode($safeRequest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+        'response' => is_string($safeResponse)
+            ? $safeResponse
+            : json_encode($safeResponse, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    ];
+
+    $ch = curl_init($logUrl);
+    if ($ch === false) {
+        return;
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query($postData),
+        CURLOPT_HTTPHEADER => [
+            'Content-Type: application/x-www-form-urlencoded',
+            'mifpro-token: ' . $logToken,
+        ],
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => max(1, (int) ($logCfg['connect_timeout'] ?? 2)),
+        CURLOPT_TIMEOUT => max(1, (int) ($logCfg['timeout'] ?? 3)),
+    ]);
+
+    curl_exec($ch);
+    curl_close($ch);
+}
+
 /**
  * Mengirim request POST form-urlencoded ke API HR dengan PHP cURL.
  */
@@ -76,6 +154,12 @@ function hr_api_post(string $endpoint, array $formData, ?string $token = null): 
             ? 'Verifikasi sertifikat SSL server HR gagal. Periksa pembaruan CA bundle pada konfigurasi server.'
             : 'Gagal terhubung ke server HR. Periksa koneksi server atau coba lagi.';
 
+        hr_send_api_log($url, $formData, [
+            'http_code' => $httpCode,
+            'curl_errno' => $curlErrNo,
+            'error' => $curlErr !== '' ? $curlErr : $safeMessage,
+        ]);
+
         return [
             'ok' => false,
             'status_code' => 502,
@@ -90,6 +174,12 @@ function hr_api_post(string $endpoint, array $formData, ?string $token = null): 
 
     $decoded = json_decode($body, true);
     if (json_last_error() !== JSON_ERROR_NONE || !is_array($decoded)) {
+        hr_send_api_log($url, $formData, [
+            'http_code' => $httpCode,
+            'error' => 'Invalid JSON response',
+            'raw_body' => substr((string) $body, 0, 2000),
+        ]);
+
         return [
             'ok' => false,
             'status_code' => $httpCode >= 400 ? $httpCode : 502,
@@ -100,6 +190,8 @@ function hr_api_post(string $endpoint, array $formData, ?string $token = null): 
             'set_cookie' => null,
         ];
     }
+
+    hr_send_api_log($url, $formData, $decoded);
 
     $extractedCookie = hr_extract_session_id_cookie($responseHeaders['set-cookie'] ?? []);
     $codeStatus = strtoupper((string) ($decoded['codestatus'] ?? $decoded['status'] ?? ''));
@@ -525,7 +617,7 @@ function hr_extract_devicemodel_checkin(array $records): string
     return '';
 }
 
-function hr_fetch_devicemodel_from_history(string $token, string $nik, array $alreadyFetchedRecords = []): string
+function hr_fetch_devicemodel_from_history(string $token, string $nik, array $alreadyFetchedRecords = [], bool $todayAlreadyChecked = false): string
 {
     $found = hr_extract_devicemodel_checkin($alreadyFetchedRecords);
     if ($found !== '') {
@@ -536,26 +628,20 @@ function hr_fetch_devicemodel_from_history(string $token, string $nik, array $al
         return '';
     }
 
-    $daysBack = max(1, (int) api_config('devicemodel_history_days_back', 30));
-    $todayYmd = date('Y-m-d');
-    $fromYmd = date('Y-m-d', strtotime("-{$daysBack} days"));
+    $daysBack = max(1, (int) api_config('devicemodel_history_days_back', 20));
+    $startDay = $todayAlreadyChecked ? 1 : 0;
 
-    $maxPagesToScan = 3;
-    for ($page = 1; $page <= $maxPagesToScan; $page++) {
-        $resp = hr_get_attendance_history($token, $nik, $fromYmd, $todayYmd, $page, 50);
+    for ($daysAgo = $startDay; $daysAgo <= $daysBack; $daysAgo++) {
+        $targetYmd = date('Y-m-d', strtotime("-{$daysAgo} days"));
+        $resp = hr_get_attendance_history($token, $nik, $targetYmd, $targetYmd, 1, 20);
         if (!$resp['ok']) {
-            return '';
+            continue;
         }
 
         $records = $resp['data']['records'] ?? [];
         $found = hr_extract_devicemodel_checkin($records);
         if ($found !== '') {
             return $found;
-        }
-
-        $totalPages = (int) ($resp['data']['pagination']['total_pages'] ?? 1);
-        if ($records === [] || $page >= $totalPages) {
-            break;
         }
     }
 
@@ -567,7 +653,7 @@ function hr_insert_attendance(string $token, array $payload): array
     if ((bool) api_config('attendance_dry_run', false)) {
         $nowStr = date('Y-m-d H:i:s');
         $status = (string) ($payload['status'] ?? 'in');
-        return [
+        $dryRunResp = [
             'ok' => true,
             'status_code' => 200,
             'codestatus' => 'S',
@@ -584,6 +670,9 @@ function hr_insert_attendance(string $token, array $payload): array
                 'state_out' => $status === 'out' ? 'Done' : '',
             ],
         ];
+        $baseUrl = rtrim((string) api_config('base_url', 'https://hr.ptsisi.id/api/ws/'), '/');
+        hr_send_api_log($baseUrl . '/transaction/v1/insertAttendance?dry_run=1', $payload, $dryRunResp);
+        return $dryRunResp;
     }
 
     $apiPayload = [

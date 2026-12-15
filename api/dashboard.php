@@ -70,8 +70,8 @@ if ($profile['nik'] !== '') {
             : ('Gagal memuat status absensi hari ini (HTTP ' . ($historyResp['status_code'] ?? '-') . ').');
     }
 
-    // Ambil forca_devicemodel strictly dari getAttendanceHistory (forca_devicemodel_checkin) 30 hari ke belakang.
-    $historyDeviceModel = hr_fetch_devicemodel_from_history($auth['token'], $profile['nik'], $historyRecordsForModel);
+    // Ambil forca_devicemodel dari getAttendanceHistory (forca_devicemodel_checkin), cek per hari hingga 20 hari terakhir.
+    $historyDeviceModel = hr_fetch_devicemodel_from_history($auth['token'], $profile['nik'], $historyRecordsForModel, true);
     $profile['forca_devicemodel'] = $historyDeviceModel;
     $profile['forca_devicemodel_source'] = $historyDeviceModel !== '' ? 'history' : 'manual_required';
 } else {
