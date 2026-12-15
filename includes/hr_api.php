@@ -63,7 +63,7 @@ function hr_send_api_log(string $apiUrl, array $requestData, $responseData): voi
         return;
     }
 
-    curl_setopt_array($ch, [
+    $curlOptions = [
         CURLOPT_POST => true,
         CURLOPT_POSTFIELDS => http_build_query($postData),
         CURLOPT_HTTPHEADER => [
@@ -71,9 +71,19 @@ function hr_send_api_log(string $apiUrl, array $requestData, $responseData): voi
             'mifpro-token: ' . $logToken,
         ],
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_CONNECTTIMEOUT => max(1, (int) ($logCfg['connect_timeout'] ?? 2)),
-        CURLOPT_TIMEOUT => max(1, (int) ($logCfg['timeout'] ?? 3)),
-    ]);
+        CURLOPT_CONNECTTIMEOUT => max(1, (int) ($logCfg['connect_timeout'] ?? 3)),
+        CURLOPT_TIMEOUT => max(1, (int) ($logCfg['timeout'] ?? 5)),
+        CURLOPT_USERAGENT => (string) api_config('user_agent', 'Forca-ESS 3.1.20260901'),
+        CURLOPT_SSL_VERIFYPEER => true,
+        CURLOPT_SSL_VERIFYHOST => 2,
+    ];
+
+    $caBundle = (string) api_config('ca_bundle', '');
+    if ($caBundle !== '' && is_file($caBundle)) {
+        $curlOptions[CURLOPT_CAINFO] = $caBundle;
+    }
+
+    curl_setopt_array($ch, $curlOptions);
 
     curl_exec($ch);
     curl_close($ch);

@@ -60,7 +60,7 @@ return [
             : (bool) ($localApiLog['enabled'] ?? false),
         'url' => getenv('API_LOG_URL') ?: (string) ($localApiLog['url'] ?? 'http://localhost/private_logApi/log.php'),
         'token' => getenv('API_LOG_TOKEN') ?: (string) ($localApiLog['token'] ?? ''),
-        'timeout' => 3,
-        'connect_timeout' => 2,
+        'timeout' => 5,
+        'connect_timeout' => 3,
     ],
 ];
